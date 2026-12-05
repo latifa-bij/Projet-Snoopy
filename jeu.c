@@ -13,15 +13,21 @@
 #define SYM_VIDE       FOND "  " RAZ
 #define SYM_SNOOPY     FOND "\033[1;97m" "\xE2\x98\xBA " RAZ   /* ☺ */
 #define SYM_BALLE      FOND "\033[1;91m" "\xE2\x97\x8F " RAZ   /* ● */
-#define SYM_OISEAU     FOND "\033[1;93m" "\xE2\x99\xAB " RAZ   /* ♫ */
+#define SYM_OISEAU     FOND "\xF0\x9F\x90\xA4" RAZ
 #define SYM_CASSABLE   "\033[43;30m" "\xE2\x96\x92\xE2\x96\x92" RAZ /* ▒▒ */
 #define SYM_POUSSABLE  "\033[46;30m" "[]" RAZ
-#define SYM_PIEGE      "\033[41;97m" "XX" RAZ
-#define SYM_INVINCIBLE "\033[47;30m" "@@" RAZ
+#define SYM_PIEGE      "\033[41;97m" "\xE2\x96\xB2\xE2\x96\xB2" RAZ
+#define SYM_INVINCIBLE "\033[47;30m" "\xE2\x95\xAC\xE2\x95\xAC" RAZ
 #define SYM_FLECHE     FOND "\033[96m" ">>" RAZ
 #define SYM_CLIGNOTANT FOND "\033[95m" "oo" RAZ
 
-#define TICKS_SECONDE  (1000 / MS_TICK)
+#define TICKS_SECONDE  (1000 / MS_TICK) 
+#define TICKS_CLIGNOTANT (3 * TICKS_SECONDE)
+static int clignotant_visible(const Jeu *j)
+{
+    return ((j->ticks / TICKS_CLIGNOTANT) % 2 == 0);
+}
+
 
 /* ---------- Initialisation d'une partie ---------- */
 
@@ -95,6 +101,11 @@ static int deplacer_snoopy(Jeu *j, int dl, int dc)
             j->plateau[l][c] = VIDE;
             j->sl = l; j->sc = c;
             break;
+        case CLIGNOTANT:                         /* traversable si invisible */
+            if (!clignotant_visible(j)) {
+                j->sl = l; j->sc = c;
+            }
+            break;    
         default:                                 /* mur, cassable... : bloqué */
             break;
     }
@@ -133,45 +144,56 @@ static const char *cellule(const Jeu *j, int l, int c)
         case PIEGE:      return SYM_PIEGE;
         case INVINCIBLE: return SYM_INVINCIBLE;
         case FLECHE:     return SYM_FLECHE;
-        case CLIGNOTANT: return SYM_CLIGNOTANT;
+        case CLIGNOTANT: return clignotant_visible(j) ? SYM_CLIGNOTANT : SYM_VIDE;
         case OISEAU:     return SYM_OISEAU;
     }
     return SYM_VIDE;
 }
 
 /* Dessine tout l'écran d'un coup (évite le scintillement). */
+/* Dessine tout l'écran d'un coup (évite le scintillement). */
 static void afficher_jeu(const Jeu *j, int score, const char *message)
 {
     static char buf[16384];
     size_t n = 0;
     int largeur = NB_COLONNES * 2;
-    int barres = (j->temps * largeur + TEMPS_NIVEAU - 1) / TEMPS_NIVEAU;
+    int perimetre = 2 * largeur + 2 * NB_LIGNES;
+    int barres = (j->temps * perimetre + TEMPS_NIVEAU - 1) / TEMPS_NIVEAU;
     const char *couleur = (j->temps > 40) ? "\033[32m" : (j->temps > 20) ? "\033[33m" : "\033[31m";
 #define AJ(...) n += (size_t)snprintf(buf + n, sizeof(buf) - n, __VA_ARGS__)
 
     AJ("\033[H");
     AJ("  \033[1mLA REVANCHE DE SNOOPY - NIVEAU %d\033[0m\033[K\n", j->numero);
 
-    /* Bord du haut = barre de temps qui se vide */
-    AJ(" \xE2\x95\x94%s", couleur);
-    for (int i = 0; i < largeur; i++) AJ(i < barres ? "\xE2\x96\x88" : "\xE2\x96\x91");
-    AJ(RAZ "\xE2\x95\x97\033[K\n");
+    /* Bord du haut */
+    AJ(" %s\xE2\x95\x94", couleur);
+    for (int i = 0; i < largeur; i++)
+        AJ(i < barres ? "\xE2\x96\x88" : "\xE2\x96\x91");
+    AJ("\xE2\x95\x97" RAZ "\033[K\n");
 
+    /* Cotes gauche et droit */
     for (int l = 0; l < NB_LIGNES; l++) {
-        AJ(" \xE2\x95\x91");
+        int pos_g = 2 * largeur + NB_LIGNES + (NB_LIGNES - 1 - l);
+        int pos_d = largeur + l;
+        AJ(" %s%s" RAZ, couleur, pos_g < barres ? "\xE2\x96\x88" : "\xE2\x96\x91");
         for (int c = 0; c < NB_COLONNES; c++) AJ("%s", cellule(j, l, c));
-        AJ("\xE2\x95\x91\033[K\n");
+        AJ("%s%s" RAZ "\033[K\n", couleur, pos_d < barres ? "\xE2\x96\x88" : "\xE2\x96\x91");
     }
 
-    AJ(" \xE2\x95\x9A");
-    for (int i = 0; i < largeur; i++) AJ("\xE2\x95\x90");
-    AJ("\xE2\x95\x9D\033[K\n");
+    /* Bord du bas */
+    AJ(" %s\xE2\x95\x9A", couleur);
+    for (int i = 0; i < largeur; i++) {
+        int pos_b = largeur + NB_LIGNES + (largeur - 1 - i);
+        AJ(pos_b < barres ? "\xE2\x96\x88" : "\xE2\x96\x91");
+    }
+    AJ("\xE2\x95\x9D" RAZ "\033[K\n");
 
     AJ("  Vies : \033[91m");
     for (int i = 0; i < j->vies; i++) AJ("\xE2\x99\xA5 ");
-    AJ(RAZ "  Score : %d  Temps : %3ds  Oiseaux : %d/%d\033[K\n", score, j->temps, j->oiseaux_total - j->oiseaux, j->oiseaux_total);
+    AJ(RAZ "  Score : %d  Temps : %3ds  Oiseaux : %d/%d\033[K\n",
+       score, j->temps, j->oiseaux_total - j->oiseaux, j->oiseaux_total);
     AJ("  Fleches : bouger | ESPACE : casser | P : pause | S : sauvegarder | M : menu\033[K\n");
-    AJ("  %s\033[K\n", message);
+    AJ("  %s\033[K\033[J", message);
 #undef AJ
     fputs(buf, stdout);
     fflush(stdout);
@@ -289,6 +311,7 @@ int jouer_niveau(const char *fichier, int numero, int *vies, int *score, Jeu *re
             if (!j.pause) {
                 if (direction_de(t, &dl, &dc)) {
                     if (deplacer_snoopy(&j, dl, dc)) mort = 1;
+                     if (j.bl == j.sl && j.bc == j.sc) mort = 1;
                 } else if (t == ' ' || t == 'c' || t == 'C') {
                     casser_bloc(&j);
                 }

@@ -7,10 +7,10 @@
    Format : { "fichier du niveau", "MOT DE PASSE EN MAJUSCULES" }
    --------------------------------------------------------------- */
 const InfoNiveau NIVEAUX[NB_NIVEAUX] = {
-    { "niveau1.txt", "FACILE1"     },   /* niveau 1 : à faire (membre 1) */
-    { "niveau2.txt", MOT_DE_PASSE_NIVEAU2 },   /* niveau 2 : membre 2       */
-    { "niveau3.txt", "DIFFICILE3"  },   /* niveau 3 : à faire (membre 3) */
-    { "niveau4.txt", "EXPERT4"     }    /* niveau 4 : à faire (membre 4) */
+    { "levels/niveau1.txt", "FACILE1"             },
+    { "levels/niveau2.txt", MOT_DE_PASSE_NIVEAU2  },
+    { "levels/niveau3.txt", "DIFFICILE3"          },
+    { "levels/niveau4.txt", "EXPERT4"             }
 };
 
 int niveau_existe(int indice)
