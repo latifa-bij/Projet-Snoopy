@@ -101,6 +101,22 @@ static int deplacer_snoopy(Jeu *j, int dl, int dc)
             j->plateau[l][c] = VIDE;
             j->sl = l; j->sc = c;
             break;
+        case FLECHE:                             /* bloc flèche : glisse tout seul */
+            nl = l + dl; nc = c + dc;
+            if (j->deja_pousse[l][c]) break;     /* déjà poussé : il reste en place */
+            if (nl < 0 || nl >= NB_LIGNES || nc < 0 || nc >= NB_COLONNES) break;
+            if (j->plateau[nl][nc] != VIDE) break;
+            /* il glisse dans la direction de la poussée jusqu'à un obstacle */
+            while (nl + dl >= 0 && nl + dl < NB_LIGNES &&
+                   nc + dc >= 0 && nc + dc < NB_COLONNES &&
+                   j->plateau[nl + dl][nc + dc] == VIDE) {
+                nl += dl; nc += dc;
+            }
+            j->plateau[l][c] = VIDE;
+            j->plateau[nl][nc] = FLECHE;
+            j->deja_pousse[nl][nc] = 1;
+            j->sl = l; j->sc = c;                /* Snoopy prend la place du bloc */
+            break;
         case CLIGNOTANT:                         /* traversable si invisible */
             if (!clignotant_visible(j)) {
                 j->sl = l; j->sc = c;
